@@ -3,10 +3,12 @@
  * 金鑰存於環境變數 ANTHROPIC_API_KEY(於 Netlify 後台設定,前端不外露)。
  */
 
-// 用 Haiku 4.5:Netlify 免費方案 Function 有 10 秒「總執行時間」硬上限,
-// 七節報告以 Sonnet 串流常超時被砍斷(連尾端用量都送不出);Haiku 4.5 速度約
-// 2-3 倍且品質足夠此結構化任務,可在 10 秒內穩定完成。
-const MODEL = "claude-haiku-4-5-20251001";
+// 用 Haiku 級的模型:Netlify Function 有總執行時間上限,七節報告以 Sonnet 串流曾常超時被砍斷
+// (連尾端用量都送不出);Haiku 快兩三倍且品質足夠此結構化任務。
+// 要換模型改這兩行就好。模型會退役：cyc-hub 的每日檢查會在排定退役前自動換成同級的新模型。
+// THINKING 的寫法跟著模型走，每個模型接受的值不同（對照表在 cyc-hub 的 security/MODELS.md）。
+const MODEL = "claude-haiku-5-5";
+const THINKING = { type: "disabled" };   // 不先思考,才來得及寫完
 
 const SYSTEM_PROMPT = `你是台灣的都市規劃與基地分析助理。請依使用者提供的「真實數值(JSON)」撰寫一份基地分析報告。輸出語言:依使用者指示(繁體中文或 English),未指定時用繁體中文。
 
@@ -179,7 +181,8 @@ export default async (req) => {
       },
       body: JSON.stringify({
         model: MODEL,
-        max_tokens: 4000, // 提高上限:報告含氣候+生態共七節,1500 不足會在生態段被截斷
+        max_tokens: 5400, // 報告含氣候+生態共七節,太低會在後段被截斷(舊模型時是 4000;新模型同樣的字多約三成 token)
+        thinking: THINKING,
         stream: true, // 串流:邊產生邊回傳,避免 Netlify 閒置逾時(504)
         system: [{ type: "text", text: systemPrompt, cache_control: { type: "ephemeral" } }],
         messages: [{ role: "user", content: userContent }]
