@@ -120,7 +120,7 @@
 │   └─ netlify/functions/analyze.mjs   後端 Function(/api/analyze)
 │        持環境變數 ANTHROPIC_API_KEY,代理呼叫 ↓
 │        ▼
-└─ Anthropic API (claude-haiku-4-5) ──────────── AI 報告 / 意見摘要
+└─ Anthropic API (claude-haiku-5-5) ──────────── AI 報告 / 意見摘要
 
 法規檢索(背景執行,結果存 Netlify Blobs,前端輪詢):
   POST /api/regulations/start   netlify/functions/regulations-start.mjs(背景 Function,回 202)
@@ -146,7 +146,7 @@
 
 - **前端**:純靜態(`public/`),無框架,vanilla JS。
 - **資料**:`public/data/{towns,villages,meta}.json` 由 `scripts/build-data.mjs` 於**建置時**抓取界線 + 戶政人口產生(不進版控)。
-- **後端**:`netlify/functions/analyze.mjs`(Netlify Function),持金鑰呼叫 Claude;**金鑰存於 Netlify 環境變數,前端永不外露**。AI 呼叫用串流(`stream:true`)避免 Netlify 閒置逾時(504)。
+- **後端**:`netlify/functions/analyze.mjs`(Netlify Function),持金鑰呼叫 Claude(用哪個模型寫在檔案開頭的 `MODEL` 與 `THINKING`;模型退役前由作者 cyc-hub repo 的每日檢查自動換成同級的新模型);**金鑰存於 Netlify 環境變數,前端永不外露**。AI 呼叫用串流(`stream:true`)避免 Netlify 閒置逾時(504)。
 - **使用者上傳的 Excel 意見**:僅存在瀏覽器;唯有按「AI 摘要意見主題」才會把範圍內意見經後端送 Anthropic。
 
 > 註:repo 內 `functions/api/`(Cloudflare 格式)為**未使用的備援**;實際部署只跑 `netlify/functions/`(見 `netlify.toml`)。
@@ -161,7 +161,7 @@
 |---|---|---|---|
 | **GitHub**(公開 repo) | 免費 | — | github.com → Settings → Billing |
 | **Netlify**(託管 + Functions) | 免費額度內 | 免費方案:每月 100 GB 流量、Functions 12.5 萬次呼叫/125 萬次·秒執行;超量才付費 | Netlify → Team → **Usage** / **Billing** |
-| **Anthropic API**(Claude) | **是,按用量** | 依 **token** 計費(輸入 + 輸出),`claude-haiku-4-5`:約 **US$1 / 百萬輸入 token**、**US$5 / 百萬輸出 token** | console.anthropic.com → **Usage** / **Billing**(可設用量上限與額度警示) |
+| **Anthropic API**(Claude) | **是,按用量** | 依 **token** 計費(輸入 + 輸出),`claude-haiku-5-5`:約 **US$0.10 / 百萬輸入 token**、**US$0.50 / 百萬輸出 token** | console.anthropic.com → **Usage** / **Billing**(可設用量上限與額度警示) |
 | NLSC / 地質所 / Overpass / Nominatim / Open-Meteo / iNaturalist | 免費 | 公開政府/開源服務,免金鑰 | — |
 | Element 84 Earth Search / AWS Open Data(Sentinel-2) | 免費 | 公開 STAC 目錄與 S3 公開資料集,免金鑰(流量由 AWS Open Data 計畫負擔) | — |
 | unpkg(SheetJS CDN) | 免費 | 公共 CDN | — |
@@ -170,16 +170,16 @@
 
 ### Anthropic 每次大約多少錢?
 
-以本工具的用法估算(`claude-haiku-4-5`,2026/06 牌價;**實際以官方為準**):
+以本工具的用法估算(`claude-haiku-5-5`,2026/12 牌價;**實際以官方為準**):
 
 | 操作 | 輸入 token(約) | 輸出 token(約) | 每次約略成本 |
 |---|---|---|---|
-| **產生 AI 基地分析報告** | ~2,000(系統提示+數據,且系統提示有 **prompt caching** 折扣) | ~1,500(七節報告) | **約 US$0.02–0.03(約 NT$0.7–1)** |
-| **AI 摘要意見主題** | 視意見則數,~1,000–6,000 | ~600 | **約 US$0.01–0.03(約 NT$0.3–1)** |
-| **AI 分析評論主題與情緒** | 視評論則數,~1,000–25,000(上限約 3 萬字) | ~700 | **約 US$0.01–0.03(約 NT$0.3–1)** |
+| **產生 AI 基地分析報告** | ~4,000(系統提示+數據,且系統提示有 **prompt caching** 折扣) | ~1,600(七節報告) | **約 US$0.001–0.002(不到 NT$0.1)** |
+| **AI 摘要意見主題** | 視意見則數,~1,000–8,000 | ~800 | **約 US$0.001(不到 NT$0.1)** |
+| **AI 分析評論主題與情緒** | 視評論則數,~1,000–32,000(上限約 3 萬字) | ~900 | **約 US$0.001–0.004(約 NT$0.02–0.15)** |
 | **法規檢索 · 影響分析**(`claude-opus-5-5`,US$4 / 20 每百萬 token + web search US$10 / 千次) | 含搜尋結果與條文頁,~30,000–150,000 | ~2,000–4,000 | **約 US$0.3–1(約 NT$10–30)**,完成後顯示實際估算 |
 
-- 粗估:**每次 AI 動作約新台幣 1 元上下**;1 美元大約可跑 30–50 次報告。
+- 粗估:**每次 AI 動作不到新台幣 0.2 元**(法規檢索除外);1 美元大約可跑 700 次報告(2026-12-25 換成 Haiku 5.5 後,單價是原本的十分之一)。
 - 法規檢索是本工具**最貴**的一項(多輪搜尋、讀取條文頁,且使用 Opus);如需降低成本,可把 `netlify/lib/regulations-core.mjs` 的 `MODEL` 改為 `claude-sonnet-5-5`(US$2 / 10)或調低 `max_uses`。
 - **省錢設計**:系統提示已開 **prompt caching**(重複部分打折);意見摘要上限 200 則;只有「按按鈕」才呼叫 AI,瀏覽看地圖/疊圖/詞頻統計**完全不花錢**。
 
